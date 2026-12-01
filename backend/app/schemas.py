@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from pydantic import (
@@ -26,7 +27,21 @@ class DocumentResponse(BaseModel):
     title: str
     filename: str
     status: str
+    file_size: int | None = None
+    page_count: int
     created_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+
+class DocumentPageResponse(BaseModel):
+
+    id: int
+    document_id: int
+    page_number: int
+    text: str
 
     model_config = ConfigDict(
         from_attributes=True

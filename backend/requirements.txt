@@ -5,3 +5,5 @@ sqlalchemy
 psycopg[binary]
 alembic
 python-dotenv
+python-multipart
+pymupdf

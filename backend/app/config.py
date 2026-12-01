@@ -18,3 +18,14 @@ DATABASE_URL = URL.create(
     port=int(os.environ["DB_PORT"]),
     database=os.environ["DB_NAME"]
 )
+# Document storage settings
+
+UPLOAD_DIR = BASE_DIR / "uploads"
+
+MAX_FILE_SIZE = 20 * 1024 * 1024
+
+MAX_PDF_PAGES = 500
+
+ALLOWED_EXTENSIONS = {".pdf"}
+
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
