@@ -30,6 +30,10 @@ from app.services.document_service import (
     remove_file
 )
 
+from app.services.indexing_service import (
+    index_document
+)
+
 
 router = APIRouter(
     prefix="/api/documents",
@@ -255,3 +259,37 @@ def delete_document(
     return {
         "message": "Document deleted successfully"
     }
+
+@router.post("/{document_id}/index")
+def index_uploaded_document(
+    document_id: int,
+    db: Session = Depends(get_db)
+):
+
+    if db.get(Document, document_id) is None:
+
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found"
+        )
+
+    try:
+
+        return index_document(
+            db,
+            document_id
+        )
+
+    except ValueError as error:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        ) from error
+
+    except Exception:
+
+        db.rollback()
+        raise

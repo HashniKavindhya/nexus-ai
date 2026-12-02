@@ -19,6 +19,10 @@ from sqlalchemy.orm import (
 
 from app.database import Base
 
+from pgvector.sqlalchemy import Vector
+
+from app.config import EMBEDDING_DIMENSION
+
 
 class Document(Base):
 
@@ -117,4 +121,64 @@ class DocumentPage(Base):
     document: Mapped["Document"] = relationship(
         back_populates="pages"
     )
+
+    chunks: Mapped[list["DocumentChunk"]] = relationship(
+    back_populates="page",
+    cascade="all, delete-orphan",
+    passive_deletes=True
+    )
+
+
+class DocumentChunk(Base):
+
+    __tablename__ = "document_chunks"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "page_id",
+            "chunk_number",
+            name="uq_page_chunk"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    page_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "document_pages.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False,
+        index=True
+    )
+
+    chunk_number: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    text: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    word_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    embedding: Mapped[list[float]] = mapped_column(
+        Vector(EMBEDDING_DIMENSION),
+        nullable=False
+    )
+
+    page: Mapped["DocumentPage"] = relationship(
+        back_populates="chunks"
+    )
+
+
+
 

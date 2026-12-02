@@ -46,3 +46,33 @@ class DocumentPageResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+class SearchRequest(BaseModel):
+
+    question: str = Field(
+        min_length=1,
+        max_length=2000
+    )
+
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=20
+    )
+
+    document_id: int | None = Field(
+        default=None,
+        gt=0
+    )
+
+
+class SearchResult(BaseModel):
+
+    chunk_id: int
+    document_id: int
+    title: str
+    filename: str
+    page_number: int
+    chunk_number: int
+    text: str
+    similarity: float

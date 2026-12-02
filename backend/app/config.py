@@ -29,3 +29,19 @@ MAX_PDF_PAGES = 500
 ALLOWED_EXTENSIONS = {".pdf"}
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+# Embedding and retrieval configuration
+
+EMBEDDING_MODEL = (
+    "sentence-transformers/all-MiniLM-L6-v2"
+)
+
+EMBEDDING_DIMENSION = 384
+
+EMBEDDING_BATCH_SIZE = 32
+
+CHUNK_SIZE = 190
+
+CHUNK_OVERLAP = 35
+
+DEFAULT_TOP_K = 5

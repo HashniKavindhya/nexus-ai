@@ -2,18 +2,20 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from app.routers import documents
+from app.routers import documents, search
 
 
 app = FastAPI(
     title="NexusAI API",
     description="Multi-Agent Research Assistant",
-    version="0.3.0"
+    version="0.4.0"
 )
 
 
 # Register document endpoints
 app.include_router(documents.router)
+
+app.include_router(search.router)
 
 
 class ChatRequest(BaseModel):
