@@ -45,3 +45,16 @@ CHUNK_SIZE = 190
 CHUNK_OVERLAP = 35
 
 DEFAULT_TOP_K = 5
+
+# LLM configuration
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+
+LLM_MODEL = os.getenv(
+    "LLM_MODEL",
+    "gemini-4-hydrogen"
+)
+
+MAX_CONTEXT_CHARACTERS = 24000
+
+RAG_TOP_K = 5

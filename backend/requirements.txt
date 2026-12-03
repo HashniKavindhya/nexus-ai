@@ -10,3 +10,4 @@ pymupdf
 pgvector
 sentence-transformers
 numpy
+google-genai

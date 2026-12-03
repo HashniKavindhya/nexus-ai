@@ -76,3 +76,53 @@ class SearchResult(BaseModel):
     chunk_number: int
     text: str
     similarity: float
+
+
+class ChatRequest(BaseModel):
+
+    question: str = Field(
+        min_length=1,
+        max_length=2000
+    )
+
+    document_id: int | None = Field(
+        default=None,
+        gt=0
+    )
+
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=10
+    )
+
+
+class LLMAnswer(BaseModel):
+
+    answer: str
+
+    citations: list[str]
+
+    insufficient_evidence: bool
+
+
+class CitationResponse(BaseModel):
+
+    source_id: str
+    chunk_id: int
+    document_id: int
+    title: str
+    filename: str
+    page_number: int
+    text: str
+    similarity: float
+
+
+class ChatResponse(BaseModel):
+
+    question: str
+    answer: str
+    citations: list[CitationResponse]
+    insufficient_evidence: bool
+    retrieved_chunks: int
+    model: str

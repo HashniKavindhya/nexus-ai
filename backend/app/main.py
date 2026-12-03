@@ -1,26 +1,26 @@
 
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
 
-from app.routers import documents, search
+from fastapi import FastAPI
+
+from app.routers import (
+    documents,
+    search,
+    chat
+)
 
 
 app = FastAPI(
     title="NexusAI API",
     description="Multi-Agent Research Assistant",
-    version="0.4.0"
+    version="0.5.0"
 )
 
 
-# Register document endpoints
 app.include_router(documents.router)
 
 app.include_router(search.router)
 
-
-class ChatRequest(BaseModel):
-
-    question: str = Field(min_length=1)
+app.include_router(chat.router)
 
 
 @app.get("/")
@@ -28,7 +28,7 @@ def home():
 
     return {
         "message": "Welcome to NexusAI",
-        "version": "0.3.0"
+        "version": "0.5.0"
     }
 
 
@@ -39,14 +39,3 @@ def health_check():
         "status": "healthy",
         "service": "NexusAI Backend"
     }
-
-
-@app.post("/api/chat")
-def chat(request: ChatRequest):
-
-    return {
-        "question": request.question,
-        "answer": "AI integration coming soon.",
-        "status": "success"
-    }
-
