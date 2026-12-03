@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import (
     String,
     Integer,
+    Boolean,
     DateTime,
     Text,
     ForeignKey,
@@ -22,6 +23,8 @@ from app.database import Base
 from pgvector.sqlalchemy import Vector
 
 from app.config import EMBEDDING_DIMENSION
+
+from sqlalchemy.dialects.postgresql import JSONB
 
 
 class Document(Base):
@@ -178,6 +181,87 @@ class DocumentChunk(Base):
     page: Mapped["DocumentPage"] = relationship(
         back_populates="chunks"
     )
+
+
+class Conversation(Base):
+
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    title: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    messages: Mapped[list["Message"]] = relationship(
+        back_populates="conversation",
+        cascade="all, delete-orphan",
+        passive_deletes=True
+    )
+
+
+class Message(Base):
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "conversations.id",
+            ondelete="CASCADE"
+        ),
+        nullable=False,
+        index=True
+    )
+
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False
+    )
+
+    content: Mapped[str] = mapped_column(
+        Text,
+        nullable=False
+    )
+
+    mode: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True
+    )
+
+    response_data: Mapped[dict | None] = mapped_column(
+        JSONB,
+        nullable=True
+    )
+
+    cached: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false"
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now()
+    )
+
+    conversation: Mapped["Conversation"] = relationship(
+        back_populates="messages"
+    )
+
 
 
 

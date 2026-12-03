@@ -169,3 +169,48 @@ class AgentResearchResponse(ChatResponse):
     llm_calls: int
 
     agent_activity: list[AgentActivity]
+
+
+
+class ConversationCreate(BaseModel):
+
+    title: str = Field(
+        min_length=1,
+        max_length=255
+    )
+
+
+class ConversationResponse(BaseModel):
+
+    id: int
+    title: str
+    created_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+
+class MessageResponse(BaseModel):
+
+    id: int
+    conversation_id: int
+    role: str
+    content: str
+    mode: str | None
+    response_data: dict | None
+    cached: bool
+    created_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+
+class ConversationChatRequest(ChatRequest):
+
+    mode: str = Field(
+        default="quick",
+        pattern="^(quick|research)$"
+    )
+

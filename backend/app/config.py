@@ -68,3 +68,19 @@ MAX_AGENT_REVISIONS = 1
 AGENT_RECURSION_LIMIT = 20
 
 MAX_AGENT_EVIDENCE = 10
+
+# Redis configuration
+
+REDIS_URL = os.getenv(
+    "REDIS_URL",
+    "redis://127.0.0.1:6379/0"
+)
+
+CACHE_TTL_SECONDS = int(
+    os.getenv("CACHE_TTL_SECONDS", "3600")
+)
+
+CACHE_ENABLED = (
+    os.getenv("CACHE_ENABLED", "true").lower()
+    == "true"
+)
