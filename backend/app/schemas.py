@@ -126,3 +126,46 @@ class ChatResponse(BaseModel):
     insufficient_evidence: bool
     retrieved_chunks: int
     model: str
+
+
+
+class ResearchPlan(BaseModel):
+
+    objective: str
+
+    tasks: list[str]
+
+    requires_analysis: bool
+
+
+class VerificationResult(BaseModel):
+
+    approved: bool
+
+    issues: list[str]
+
+    feedback: str
+
+
+class AgentActivity(BaseModel):
+
+    agent: str
+
+    status: str
+
+    message: str
+
+
+class AgentResearchResponse(ChatResponse):
+
+    objective: str
+
+    research_tasks: list[str]
+
+    verification_status: str
+
+    revision_count: int
+
+    llm_calls: int
+
+    agent_activity: list[AgentActivity]
