@@ -13,3 +13,4 @@ numpy
 google-genai
 langgraph
 redis
+reportlab

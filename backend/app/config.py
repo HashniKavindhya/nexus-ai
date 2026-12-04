@@ -84,3 +84,28 @@ CACHE_ENABLED = (
     os.getenv("CACHE_ENABLED", "true").lower()
     == "true"
 )
+
+# LLM fallback configuration
+
+LLM_FALLBACK_MODELS = [
+    model.strip()
+    for model in os.getenv(
+        "LLM_FALLBACK_MODELS",
+        ""
+    ).split(",")
+    if model.strip()
+]
+
+LLM_MAX_OUTPUT_TOKENS = int(
+    os.getenv(
+        "LLM_MAX_OUTPUT_TOKENS",
+        "4096"
+    )
+)
+
+LLM_FALLBACK_ENABLED = (
+    os.getenv(
+        "LLM_FALLBACK_ENABLED",
+        "true"
+    ).lower() == "true"
+)

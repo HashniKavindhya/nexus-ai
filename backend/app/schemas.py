@@ -126,6 +126,10 @@ class ChatResponse(BaseModel):
     insufficient_evidence: bool
     retrieved_chunks: int
     model: str
+    citation_repairs: int = 0
+    models_used: list[str] = Field(
+    default_factory=list
+    )
 
 
 

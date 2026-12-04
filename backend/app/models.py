@@ -27,6 +27,8 @@ from app.config import EMBEDDING_DIMENSION
 from sqlalchemy.dialects.postgresql import JSONB
 
 
+
+
 class Document(Base):
 
     __tablename__ = "documents"

@@ -77,6 +77,7 @@ export default function Header() {
         <NavLink to="/">Workspace</NavLink>
         <NavLink to="/documents">Documents</NavLink>
         <NavLink to="/settings">Settings</NavLink>
+        <NavLink to="/analytics">Analytics</NavLink>
 
       </nav>
 

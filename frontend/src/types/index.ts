@@ -33,6 +33,8 @@ export interface ResearchResponse {
   insufficient_evidence: boolean;
   retrieved_chunks: number;
   model: string;
+  models_used?: string[];
+  citation_repairs?: number;
 
   objective?: string;
   research_tasks?: string[];

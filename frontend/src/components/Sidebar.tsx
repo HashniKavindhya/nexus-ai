@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Files,
   Settings,
+  ChartNoAxesCombined,
 } from 'lucide-react';
 
 const navigation = [
@@ -18,6 +19,11 @@ const navigation = [
     name: 'Documents',
     path: '/documents',
     icon: Files,
+  },
+  {
+    name: 'Analytics',
+    path: '/analytics',
+    icon: ChartNoAxesCombined,
   },
   {
     name: 'Settings',

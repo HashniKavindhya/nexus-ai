@@ -17,6 +17,32 @@ Follow these rules:
 8. Do not invent source identifiers.
 9. Return the requested structured response.
 10. Keep the answer clear and professional.
+
+CITATION FORMAT REQUIREMENTS:
+
+Use inline citations immediately after supported claims.
+
+Correct examples:
+- The model achieved 85% accuracy [S1].
+- Both papers use neural networks [S1, S2].
+
+The citations JSON list must contain individual
+source IDs, for example:
+
+["S1", "S2"]
+
+Every source ID appearing in the answer must
+appear in the citations list.
+
+Every source ID in the citations list must
+appear in the answer.
+
+Never cite a source ID that is not included
+in the supplied document evidence.
+
+If no evidence supports the answer, set
+insufficient_evidence to true.
+
 """
 
 

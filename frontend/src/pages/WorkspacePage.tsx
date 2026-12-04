@@ -36,6 +36,11 @@ import type {
   ResearchMode,
 } from '../types';
 
+import {
+  // Existing imports...
+  Download,
+} from 'lucide-react';
+
 export default function WorkspacePage() {
 
   const [conversationId, setConversationId] =
@@ -530,6 +535,65 @@ export default function WorkspacePage() {
                 </p>
 
               )}
+
+
+              {message.response_data && (
+
+                <div className="mt-4 flex flex-wrap
+                gap-2 text-xs text-slate-400">
+
+                  <span className="bg-slate-800
+                  rounded-md px-2 py-1">
+
+                  Model: {message.response_data.model}
+
+                </span>
+
+                  {Boolean(
+                  message.response_data.citation_repairs
+                  ) && (
+
+                    <span className="bg-amber-500/10
+                     text-amber-300 rounded-md px-2 py-1">
+
+                      Citation repaired
+
+                      </span>
+
+                      )}
+
+                      </div>
+
+                  )}      
+
+
+
+              {message.role === 'assistant' &&
+              message.response_data && (
+
+                <div className="mt-5 border-t
+                 border-slate-800 pt-4">
+
+                  <a
+                    href={`/api/reports/messages/${message.id}/pdf`}
+                    className="inline-flex items-center
+                    gap-2 rounded-lg bg-slate-800
+                     hover:bg-slate-700 px-4 py-2
+                      text-sm text-indigo-300"
+                    > 
+
+                    <Download size={16} />
+
+                    Download PDF Report
+
+                  </a>
+
+                  </div>
+
+              )}
+
+
+              
 
             </article>
 

@@ -10,6 +10,7 @@ import AppLayout from './layouts/AppLayout';
 import WorkspacePage from './pages/WorkspacePage';
 import DocumentsPage from './pages/DocumentsPage';
 import SettingsPage from './pages/SettingsPage';
+import AnalyticsPage from './pages/AnalyticsPage';
 
 export default function App() {
 
@@ -37,6 +38,11 @@ export default function App() {
         <Route
           path="*"
           element={<Navigate to="/" replace />}
+        />
+
+        <Route
+          path="analytics"
+          element={<AnalyticsPage />}
         />
 
       </Route>

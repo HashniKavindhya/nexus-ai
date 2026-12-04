@@ -25,6 +25,19 @@ from app.prompts.rag_prompts import (
     build_rag_prompt
 )
 
+import logging
+
+from app.services.citation_repair_service import (
+    validate_or_repair
+)
+
+from app.services.llm_service import (
+    reset_used_models,
+    get_used_models
+)
+
+logger = logging.getLogger(__name__)
+
 
 def answer_question(
     db,
@@ -32,6 +45,7 @@ def answer_question(
     top_k=RAG_TOP_K,
     document_id=None
 ):
+    reset_used_models()
 
     # 1. Retrieve relevant document passages
 
@@ -96,12 +110,31 @@ def answer_question(
 
     try:
 
-        citations = validate_citations(
-            generated_answer,
-            source_map
+        generated_answer, citations, repair_count = (
+            validate_or_repair(
+                question=question,
+                generated_answer=generated_answer,
+                context=context,
+                source_map=source_map
+            )
         )
 
-    except ValueError:
+    except ValueError as error:
+
+        logger.warning(
+            "Citation validation failed: %s",
+            error
+        )
+
+        logger.warning(
+            "Generated citation IDs: %s",
+            generated_answer.citations
+        )
+
+        logger.warning(
+            "Available source IDs: %s",
+            list(source_map.keys())
+        )
 
         return {
             "question": question,
@@ -125,5 +158,15 @@ def answer_question(
             generated_answer.insufficient_evidence
         ),
         "retrieved_chunks": len(source_map),
-        "model": LLM_MODEL
+        "model": (
+            get_used_models()[-1]
+            if get_used_models()
+            else LLM_MODEL
+        ),
+
+        "models_used": list(
+            dict.fromkeys(get_used_models())
+        ),
+        "citation_repairs": repair_count,
+        
     }
