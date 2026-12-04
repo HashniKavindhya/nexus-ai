@@ -14,3 +14,5 @@ google-genai
 langgraph
 redis
 reportlab
+pytest
+httpx

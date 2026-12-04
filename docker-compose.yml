@@ -1,0 +1,86 @@
+services:
+
+  postgres:
+
+    image: pgvector/pgvector:pg17
+
+    environment:
+      POSTGRES_DB: nexus_ai
+      POSTGRES_USER: nexus_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus_user -d nexus_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  redis:
+
+    image: redis:7-alpine
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+
+  backend:
+
+    build: ./backend
+
+    env_file:
+      - ./backend/.env
+
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: nexus_ai
+      DB_USER: nexus_user
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      REDIS_URL: redis://redis:6379/0
+      HF_HOME: /model_cache
+
+    ports:
+      - "127.0.0.1:8082:8082"
+
+    volumes:
+      - uploads_data:/app/uploads
+      - model_cache:/model_cache
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+
+  frontend:
+
+    build: ./frontend
+
+    ports:
+      - "127.0.0.1:5173:80"
+
+    depends_on:
+      - backend
+
+
+volumes:
+
+  postgres_data:
+
+  redis_data:
+
+  uploads_data:
+
+  model_cache:
