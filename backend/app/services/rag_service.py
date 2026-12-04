@@ -43,7 +43,9 @@ def answer_question(
     db,
     question,
     top_k=RAG_TOP_K,
-    document_id=None
+    document_id=None,
+    *,
+    owner_id
 ):
     reset_used_models()
 
@@ -53,7 +55,8 @@ def answer_question(
         db=db,
         question=question,
         top_k=top_k,
-        document_id=document_id
+        document_id=document_id,
+        owner_id=owner_id
     )
 
     # 2. Handle missing documents

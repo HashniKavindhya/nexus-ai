@@ -35,7 +35,7 @@ from app.agents.supervisor import (
 )
 
 
-def build_research_graph(db):
+def build_research_graph(db, *, owner_id):
 
     graph = StateGraph(AgentState)
 
@@ -44,7 +44,8 @@ def build_research_graph(db):
 
         return retrieve_evidence(
             state,
-            db
+            db,
+            owner_id=owner_id
         )
 
     # Register all nodes
@@ -154,10 +155,12 @@ def run_research(
     db,
     question,
     document_id=None,
-    top_k=5
+    top_k=5,
+    *,
+    owner_id
 ):
 
-    graph = build_research_graph(db)
+    graph = build_research_graph(db, owner_id=owner_id)
 
     initial_state = {
 

@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
+from app.services.ownership import owned_or_404
 
 from app.models import Document
 
@@ -41,6 +43,7 @@ router = APIRouter(
 )
 def chat(
     request: ChatRequest,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
@@ -55,17 +58,7 @@ def chat(
 
     if request.document_id is not None:
 
-        document = db.get(
-            Document,
-            request.document_id
-        )
-
-        if document is None:
-
-            raise HTTPException(
-                status_code=404,
-                detail="Document not found"
-            )
+        document = owned_or_404(db, Document, request.document_id, user.id)
 
         if document.status != "indexed":
 
@@ -79,6 +72,7 @@ def chat(
         return answer_question(
             db=db,
             question=question,
+            owner_id=user.id,
             top_k=request.top_k,
             document_id=request.document_id
         )
@@ -86,9 +80,8 @@ def chat(
     except errors.APIError as error:
 
         logger.warning(
-            "LLM provider error: %s - %s",
-            error.code,
-            error.message
+            "LLM provider error: %s",
+            error.code
         )
 
         if error.code == 429:

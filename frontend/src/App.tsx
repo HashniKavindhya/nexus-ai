@@ -1,53 +1,33 @@
+﻿import { Navigate, Route, Routes } from 'react-router-dom';
 
-import {
-  Routes,
-  Route,
-  Navigate,
-} from 'react-router-dom';
-
+import SessionProvider from './auth/SessionProvider';
+import { useSession } from './auth/session';
 import AppLayout from './layouts/AppLayout';
-
-import WorkspacePage from './pages/WorkspacePage';
+import AnalyticsPage from './pages/AnalyticsPage';
+import AuthPage from './pages/AuthPage';
 import DocumentsPage from './pages/DocumentsPage';
 import SettingsPage from './pages/SettingsPage';
-import AnalyticsPage from './pages/AnalyticsPage';
+import WorkspacePage from './pages/WorkspacePage';
+
+function ProtectedLayout() {
+  const { user } = useSession();
+  return user ? <AppLayout key={user.id} /> : <Navigate to="/login" replace />;
+}
 
 export default function App() {
-
   return (
-
-    <Routes>
-
-      <Route element={<AppLayout />}>
-
-        <Route
-          index
-          element={<WorkspacePage />}
-        />
-
-        <Route
-          path="documents"
-          element={<DocumentsPage />}
-        />
-
-        <Route
-          path="settings"
-          element={<SettingsPage />}
-        />
-
-        <Route
-          path="*"
-          element={<Navigate to="/" replace />}
-        />
-
-        <Route
-          path="analytics"
-          element={<AnalyticsPage />}
-        />
-
-      </Route>
-
-    </Routes>
-
+    <SessionProvider>
+      <Routes>
+        <Route path="login" element={<AuthPage key="login" />} />
+        <Route path="register" element={<AuthPage key="register" registration />} />
+        <Route element={<ProtectedLayout />}>
+          <Route index element={<WorkspacePage />} />
+          <Route path="documents" element={<DocumentsPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </SessionProvider>
   );
 }

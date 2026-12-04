@@ -128,12 +128,16 @@ nexus-ai/
 Copy `backend/.env.example` to `backend/.env`.
 
 Configure the database password and Gemini API key. Select a Gemini model available under your API project's quota.
+Set `LLM_FALLBACK_MODELS` to a comma-separated list of other models available to your project if you want fallback.
 
 Never commit the actual `.env` file.
 
 ### Run with Docker
 
+The first command validates Compose interpolation without printing the resolved configuration.
+
 ```bash
+docker compose --env-file backend/.env config --quiet
 docker compose --env-file backend/.env up --build -d
 ```
 
@@ -174,6 +178,61 @@ npm run lint
 npm run build
 ```
 
+
+### Accounts and session settings
+
+Open the frontend and create an account at `/register`, then sign in. NexusAI stores an Argon2id password hash and a SHA-256 digest of each random session token. The browser sends the HTTP-only session cookie automatically. The frontend keeps a session-specific CSRF token in memory and adds it to state-changing requests.
+
+| Setting | Local development | HTTPS configuration |
+| --- | --- | --- |
+| `SESSION_COOKIE_SECURE` | `false` for loopback HTTP | `true` for a Secure, host-only `__Host-` cookie |
+| `SESSION_TTL_SECONDS` | `28800` (eight hours) | Choose an explicit expiration |
+| `REDIS_URL` | Reachable Redis instance | Private Redis reachable by the API |
+
+The frontend and API use the same origin through Vite or Nginx. Keep that arrangement for cookie and CSRF protection. Registration and login each allow ten attempts per source address per minute. Redis must be reachable for those two operations. With the local Docker proxy, browsers may share the proxy's address and rate-limit bucket. Production deployment is outside this milestone.
+
+### Upgrade a Version 1 database
+
+Back up PostgreSQL and the uploads volume first. Apply migrations only to the database you intend to upgrade. The Compose backend applies Alembic migrations on startup. When running the backend directly, run `python -m alembic upgrade head` from `backend` before starting Uvicorn.
+
+Legacy records start with a null owner and stay invisible to all accounts. Register the destination account, then preview and explicitly apply the assignment. This command assigns **all** unowned documents and conversations to the specified account. Pages, chunks, messages, and reports follow their parent records. Run it only when the same account should receive all legacy records. If different owners should receive different records, leave them hidden pending a record-level assignment.
+
+```powershell
+docker compose --env-file backend/.env exec backend python -m app.backfill_ownership --email "<account-email>"
+docker compose --env-file backend/.env exec backend python -m app.backfill_ownership --email "<account-email>" --apply
+```
+
+For a locally run backend, use the same `python -m app.backfill_ownership` commands from `backend` without the Compose prefix. A failed backfill rolls back as one transaction. If the destination already uploaded a PDF matching a legacy record, resolve that collision before retrying. A downgrade restores the V1 schema and removes V2 account and session information. PostgreSQL rejects the downgrade atomically if restoring global PDF hash uniqueness would fail.
+
+### Authentication API
+
+| Method and path | Required | Outcome |
+| --- | --- | --- |
+| `POST /api/auth/register` | JSON `email`, `password` (12?128 characters), and `X-CSRF-Token: 1` | `201` with user profile |
+| `POST /api/auth/login` | JSON credentials and `X-CSRF-Token: 1` | Session cookie and JSON `user` and `csrf_token` |
+| `GET /api/auth/me` | Session cookie | Restored user profile and CSRF token |
+| `POST /api/auth/logout` | Session cookie and session-specific `X-CSRF-Token` | `204`, revokes the stored session and clears the cookie |
+
+Send the session cookie on all research API requests, and send the returned CSRF token in `X-CSRF-Token` on their POST and DELETE requests. An absent or expired session returns `401`. An invalid CSRF token returns `403`. IDs outside the signed-in user's ownership return `404`. The root and basic health check are public. Swagger, ReDoc, and OpenAPI are enabled for local HTTP and disabled when secure cookies are enabled.
+
+The V2 materialized SQL query selects the user's indexed chunks before ranking by cosine distance. It preserves the existing HNSW index but uses exact ranking for scoped queries. Review that tradeoff against realistic corpus sizes before public deployment.
+
+### Repairing the shared Windows Python environment
+
+The existing launcher requires its original Python 3.12 installation. Use `py -0p` and inspect the environment's `pyvenv.cfg` to locate it. If the base is missing, reinstall a compatible 64-bit Python 3.12 and back up the virtual environment configuration before using `py -3.12 -m venv --upgrade "<path-to-shared-.venv>"`. This updates the launcher in place. Avoid `--clear` and verify the repaired environment with `python -m pip check` before reinstalling any packages.
+
+### Integration tests
+
+The default pytest run includes unit and SQLite authentication tests. CI also runs the two-account integration test against a disposable database named `nexus_test` with pgvector and a private Redis instance. Embeddings and Gemini outputs are mocked. For a disposable database with the vector extension and migrations already applied, set the usual `DB_*` and `REDIS_URL` variables and run from `backend`.
+
+```powershell
+$env:NEXUS_RUN_INTEGRATION = '1'
+python -m pytest tests/test_postgres_isolation.py -v
+Remove-Item Env:NEXUS_RUN_INTEGRATION
+```
+
+Set `NEXUS_INTEGRATION_MOCK_REDIS=1` only when validating the PostgreSQL portions locally without Redis. This mode does not exercise the Redis server or its rate-limit script.
+
 ## Engineering Highlights
 
 - Modular service-oriented backend architecture
@@ -187,18 +246,16 @@ npm run build
 
 ## Limitations
 
-NexusAI Version 1.0 is a single-user local research prototype.
+NexusAI Version 2 supports authenticated accounts and is intended for local use.
 
 AI-generated findings and automated verification may contain errors. Original documents should always be reviewed before relying on research conclusions.
 
 Gemini API availability and usage depend on provider quotas. Docker integration and automated workflows should be verified in the target environment.
 
-Authentication, multi-user isolation, live agent streaming and public production deployment are planned future improvements.
+Live agent streaming and public production deployment are planned future improvements.
 
 ## Future Improvements
 
-- User authentication and authorization
-- Multi-user document isolation
 - Local open-weight language model integration
 - Live agent execution streaming
 - Retrieval quality benchmarking

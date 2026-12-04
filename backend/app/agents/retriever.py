@@ -12,7 +12,7 @@ from app.services.context_service import (
 from app.agents.state import add_activity
 
 
-def retrieve_evidence(state, db):
+def retrieve_evidence(state, db, *, owner_id):
 
     unique_results = {}
 
@@ -26,7 +26,8 @@ def retrieve_evidence(state, db):
             db=db,
             question=task,
             top_k=state.get("top_k", 5),
-            document_id=state.get("document_id")
+            document_id=state.get("document_id"),
+            owner_id=owner_id
         )
 
         result_groups.append(results)

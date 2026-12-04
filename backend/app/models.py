@@ -29,9 +29,29 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    user: Mapped[User] = relationship()
+
+
 class Document(Base):
+    __table_args__ = (UniqueConstraint("owner_id", "file_hash", name="uq_documents_owner_hash"),)
 
     __tablename__ = "documents"
+
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
 
     id: Mapped[int] = mapped_column(
         Integer,
@@ -55,7 +75,6 @@ class Document(Base):
 
     file_hash: Mapped[str | None] = mapped_column(
         String(64),
-        unique=True,
         nullable=True
     )
 
@@ -188,6 +207,8 @@ class DocumentChunk(Base):
 class Conversation(Base):
 
     __tablename__ = "conversations"
+
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
 
     id: Mapped[int] = mapped_column(
         Integer,

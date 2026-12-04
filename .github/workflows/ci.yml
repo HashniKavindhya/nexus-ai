@@ -9,6 +9,34 @@ jobs:
   backend-tests:
 
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: nexus_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_user -d nexus_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_USER: test_user
+      DB_PASSWORD: test_password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_NAME: nexus_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SESSION_COOKIE_SECURE: "false"
+      LANGSMITH_TRACING: "false"
 
     defaults:
       run:
@@ -29,14 +57,24 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run tests
+      - name: Run unit and SQLite authentication tests
+        run: python -m pytest tests --ignore=tests/test_postgres_isolation.py -v
+
+      - name: Prepare disposable integration database
+        run: |
+          python - <<'PY'
+          from sqlalchemy import text
+          from app.database import engine
+
+          with engine.begin() as db:
+              db.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+          PY
+          python -m alembic upgrade head
+
+      - name: Run PostgreSQL, pgvector and Redis isolation tests
         env:
-            DB_USER: test_user
-            DB_PASSWORD: test_password
-            DB_HOST: localhost
-            DB_PORT: "5432"
-            DB_NAME: nexus_test
-        run: python -m pytest tests -v
+          NEXUS_RUN_INTEGRATION: "1"
+        run: python -m pytest tests/test_postgres_isolation.py -v
 
 
   frontend-build:

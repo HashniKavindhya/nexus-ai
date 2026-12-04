@@ -18,6 +18,12 @@ DATABASE_URL = URL.create(
     port=int(os.environ["DB_PORT"]),
     database=os.environ["DB_NAME"]
 )
+
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
+if SESSION_TTL_SECONDS <= 0:
+    raise ValueError("SESSION_TTL_SECONDS must be positive")
+
 # Document storage settings
 
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -52,7 +58,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 LLM_MODEL = os.getenv(
     "LLM_MODEL",
-    "gemini-4-hydrogen"
+    "gemini-3.1-flash-lite"
 )
 
 MAX_CONTEXT_CHARACTERS = 24000

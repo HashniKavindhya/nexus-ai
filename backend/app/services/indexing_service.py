@@ -16,11 +16,11 @@ from app.services.embedding_service import (
 )
 
 
-def index_document(db, document_id):
+def index_document(db, document_id, *, owner_id):
 
     document = db.scalar(
         select(Document)
-        .where(Document.id == document_id)
+        .where(Document.id == document_id, Document.owner_id == owner_id)
         .with_for_update()
     )
 
@@ -76,7 +76,8 @@ def index_document(db, document_id):
 
     for chunk, embedding in zip(
         chunk_records,
-        embeddings
+        embeddings,
+        strict=True
     ):
 
         record = DocumentChunk(

@@ -122,10 +122,9 @@ def generate_with_fallback(
             last_error = error
 
             logger.warning(
-                "Model %s failed: %s - %s",
+                "Model %s failed: %s",
                 model,
-                error.code,
-                error.message
+                error.code
             )
 
             # Only fall back for quota or

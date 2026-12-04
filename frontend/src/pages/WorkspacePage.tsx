@@ -30,7 +30,7 @@ import {
 } from '../api/conversations';
 
 import { getDocuments } from '../api/documents';
-import { ApiError } from '../api/client';
+import { apiFetch, ApiError } from '../api/client';
 
 import type {
   ResearchMode,
@@ -135,6 +135,17 @@ export default function WorkspacePage() {
   });
 
   const error = chatMutation.error;
+  const reportMutation = useMutation({
+    mutationFn: async (messageId: number) => {
+      const response = await apiFetch(`/reports/messages/${messageId}/pdf`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `nexusai-report-${messageId}.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
 
   const busy =
     chatMutation.isPending ||
@@ -574,8 +585,10 @@ export default function WorkspacePage() {
                 <div className="mt-5 border-t
                  border-slate-800 pt-4">
 
-                  <a
-                    href={`/api/reports/messages/${message.id}/pdf`}
+                  <button
+                    type="button"
+                    onClick={() => reportMutation.mutate(message.id)}
+                    disabled={reportMutation.isPending}
                     className="inline-flex items-center
                     gap-2 rounded-lg bg-slate-800
                      hover:bg-slate-700 px-4 py-2
@@ -586,7 +599,10 @@ export default function WorkspacePage() {
 
                     Download PDF Report
 
-                  </a>
+                  </button>
+                  {reportMutation.variables === message.id && reportMutation.isError && (
+                    <p role="alert" className="mt-2 text-sm text-red-300">{reportMutation.error.message}</p>
+                  )}
 
                   </div>
 

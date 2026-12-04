@@ -1,3 +1,5 @@
+argon2-cffi
+email-validator
 fastapi
 uvicorn
 pydantic

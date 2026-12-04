@@ -13,6 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
+from app.services.ownership import owned_or_404
 
 from app.models import (
     Conversation,
@@ -64,6 +66,7 @@ router = APIRouter(
 )
 def create_conversation(
     request: ConversationCreate,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
@@ -77,6 +80,7 @@ def create_conversation(
         )
 
     conversation = Conversation(
+        owner_id=user.id,
         title=title
     )
 
@@ -92,11 +96,12 @@ def create_conversation(
     response_model=list[ConversationResponse]
 )
 def list_conversations(
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
     return db.scalars(
-        select(Conversation).order_by(
+        select(Conversation).where(Conversation.owner_id == user.id).order_by(
             Conversation.id.desc()
         )
     ).all()
@@ -108,18 +113,11 @@ def list_conversations(
 )
 def list_messages(
     conversation_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(
-        Conversation,
-        conversation_id
-    ) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
+    owned_or_404(db, Conversation, conversation_id, user.id)
 
     return db.scalars(
         select(Message)
@@ -138,18 +136,11 @@ def list_messages(
 def conversation_chat(
     conversation_id: int,
     request: ConversationChatRequest,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(
-        Conversation,
-        conversation_id
-    ) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
+    owned_or_404(db, Conversation, conversation_id, user.id)
 
     question = request.question.strip()
 
@@ -162,17 +153,7 @@ def conversation_chat(
 
     if request.document_id is not None:
 
-        document = db.get(
-            Document,
-            request.document_id
-        )
-
-        if document is None:
-
-            raise HTTPException(
-                status_code=404,
-                detail="Document not found"
-            )
+        document = owned_or_404(db, Document, request.document_id, user.id)
 
         if document.status != "indexed":
 
@@ -196,9 +177,11 @@ def conversation_chat(
     key = build_cache_key(
         db=db,
         question=contextual_question,
+        owner_id=user.id,
         mode=request.mode,
         document_id=request.document_id,
-        top_k=request.top_k
+        top_k=request.top_k,
+        conversation_id=conversation_id
     )
 
     result = get_cached_response(key)
@@ -214,6 +197,7 @@ def conversation_chat(
                 result = answer_question(
                     db=db,
                     question=contextual_question,
+                    owner_id=user.id,
                     document_id=request.document_id,
                     top_k=request.top_k
                 )
@@ -223,6 +207,7 @@ def conversation_chat(
                 result = run_research(
                     db=db,
                     question=contextual_question,
+                    owner_id=user.id,
                     document_id=request.document_id,
                     top_k=request.top_k
                 )
@@ -248,9 +233,8 @@ def conversation_chat(
         db.rollback()
 
         logger.warning(
-            "Conversation LLM error: %s - %s",
-            error.code,
-            error.message
+            "Conversation LLM error: %s",
+            error.code
         )
 
         if error.code == 429:
@@ -290,20 +274,11 @@ def conversation_chat(
 @router.delete("/{conversation_id}")
 def delete_conversation(
     conversation_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    conversation = db.get(
-        Conversation,
-        conversation_id
-    )
-
-    if conversation is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
+    conversation = owned_or_404(db, Conversation, conversation_id, user.id)
 
     db.delete(conversation)
     db.commit()

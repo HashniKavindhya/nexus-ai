@@ -30,8 +30,14 @@ def build_cache_key(
     question,
     mode,
     document_id,
-    top_k
+    top_k,
+    conversation_id,
+    *,
+    owner_id
 ):
+
+    if not CACHE_ENABLED:
+        return None
 
     statement = (
         select(
@@ -47,7 +53,7 @@ def build_cache_key(
             DocumentChunk,
             DocumentChunk.page_id == DocumentPage.id
         )
-        .where(Document.status == "indexed")
+        .where(Document.owner_id == owner_id, Document.status == "indexed")
         .order_by(
             Document.id,
             DocumentChunk.id
@@ -66,7 +72,9 @@ def build_cache_key(
     ]
 
     payload = {
-        "cache_version": 1,
+        "cache_version": 3,
+        "owner_id": owner_id,
+        "conversation_id": conversation_id,
         "question": question.strip(),
         "mode": mode,
         "model": LLM_MODEL,
@@ -89,7 +97,7 @@ def build_cache_key(
 
 def get_cached_response(key):
 
-    if not CACHE_ENABLED:
+    if key is None:
         return None
 
     try:
@@ -99,7 +107,8 @@ def get_cached_response(key):
         if value is None:
             return None
 
-        return json.loads(value)
+        response = json.loads(value)
+        return response if isinstance(response, dict) else None
 
     except (RedisError, ValueError):
 
@@ -112,7 +121,7 @@ def get_cached_response(key):
 
 def cache_response(key, response):
 
-    if not CACHE_ENABLED:
+    if key is None:
         return
 
     # Do not cache unsuccessful AI responses
