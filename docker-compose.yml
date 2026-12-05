@@ -57,6 +57,17 @@ services:
       - uploads_data:/app/uploads
       - model_cache:/model_cache
 
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8082/api/ready', timeout=4).close()"
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 18
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,7 +83,9 @@ services:
       - "127.0.0.1:5173:80"
 
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+        restart: true
 
 
 volumes:

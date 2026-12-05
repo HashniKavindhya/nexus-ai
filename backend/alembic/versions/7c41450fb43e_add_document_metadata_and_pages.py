@@ -34,7 +34,7 @@ def upgrade() -> None:
     op.add_column('documents', sa.Column('file_hash', sa.String(length=64), nullable=True))
     op.add_column('documents', sa.Column('file_size', sa.Integer(), nullable=True))
     op.add_column('documents', sa.Column('page_count', sa.Integer(), server_default='0', nullable=False))
-    op.create_unique_constraint(None, 'documents', ['file_hash'])
+    op.create_unique_constraint('documents_file_hash_key', 'documents', ['file_hash'])
     # ### end Alembic commands ###
 
 
@@ -44,7 +44,7 @@ def downgrade() -> None:
     # WARNING: constraint name is None; this directive will fail as
     # rendered.  Add a name, or use a naming convention; see
     # https://alembic.sqlalchemy.org/en/latest/naming.html
-    op.drop_constraint(None, 'documents', type_='unique')
+    op.drop_constraint('documents_file_hash_key', 'documents', type_='unique')
     op.drop_column('documents', 'page_count')
     op.drop_column('documents', 'file_size')
     op.drop_column('documents', 'file_hash')

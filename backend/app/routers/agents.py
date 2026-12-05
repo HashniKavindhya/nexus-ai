@@ -10,10 +10,13 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from google.genai import errors
+from app.services.execution import GenerationUnavailable
 
 from pydantic import ValidationError
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
+from app.services.ownership import owned_or_404
 
 from app.models import Document
 
@@ -42,6 +45,7 @@ router = APIRouter(
 )
 def research(
     request: ChatRequest,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
@@ -56,17 +60,7 @@ def research(
 
     if request.document_id is not None:
 
-        document = db.get(
-            Document,
-            request.document_id
-        )
-
-        if document is None:
-
-            raise HTTPException(
-                status_code=404,
-                detail="Document not found"
-            )
+        document = owned_or_404(db, Document, request.document_id, user.id)
 
         if document.status != "indexed":
 
@@ -80,16 +74,19 @@ def research(
         return run_research(
             db=db,
             question=question,
+            owner_id=user.id,
             document_id=request.document_id,
             top_k=request.top_k
         )
 
+    except GenerationUnavailable as error:
+        raise HTTPException(error.status_code, str(error)) from error
+
     except errors.APIError as error:
 
         logger.warning(
-            "Agent LLM provider error: %s - %s",
-            error.code,
-            error.message
+            "Agent LLM provider error: %s",
+            error.code
         )
 
         if error.code == 429:

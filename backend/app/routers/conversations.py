@@ -7,24 +7,31 @@ from fastapi import (
     HTTPException
 )
 
+from fastapi import Request
+from fastapi.responses import StreamingResponse
 from google.genai import errors
+from app.services.execution import GenerationUnavailable
+from app.services.research_stream import cancel_research, research_events
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
+from app.services.ownership import owned_or_404
 
 from app.models import (
     Conversation,
-    Message,
-    Document
+    Message
 )
 
 from app.schemas import (
     ConversationCreate,
     ConversationResponse,
     MessageResponse,
-    ConversationChatRequest
+    ConversationChatRequest,
+    ResearchStreamRequest
 )
 
 from app.services.rag_service import (
@@ -38,7 +45,8 @@ from app.agents.workflow import (
 from app.services.conversation_service import (
     get_recent_messages,
     build_contextual_question,
-    save_conversation_exchange
+    save_conversation_exchange,
+    validate_exchange
 )
 
 from app.services.cache_service import (
@@ -64,6 +72,7 @@ router = APIRouter(
 )
 def create_conversation(
     request: ConversationCreate,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
@@ -77,6 +86,7 @@ def create_conversation(
         )
 
     conversation = Conversation(
+        owner_id=user.id,
         title=title
     )
 
@@ -92,11 +102,12 @@ def create_conversation(
     response_model=list[ConversationResponse]
 )
 def list_conversations(
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
     return db.scalars(
-        select(Conversation).order_by(
+        select(Conversation).where(Conversation.owner_id == user.id).order_by(
             Conversation.id.desc()
         )
     ).all()
@@ -108,18 +119,11 @@ def list_conversations(
 )
 def list_messages(
     conversation_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(
-        Conversation,
-        conversation_id
-    ) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
+    owned_or_404(db, Conversation, conversation_id, user.id)
 
     return db.scalars(
         select(Message)
@@ -138,48 +142,11 @@ def list_messages(
 def conversation_chat(
     conversation_id: int,
     request: ConversationChatRequest,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(
-        Conversation,
-        conversation_id
-    ) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
-
-    question = request.question.strip()
-
-    if not question:
-
-        raise HTTPException(
-            status_code=422,
-            detail="Question cannot be empty"
-        )
-
-    if request.document_id is not None:
-
-        document = db.get(
-            Document,
-            request.document_id
-        )
-
-        if document is None:
-
-            raise HTTPException(
-                status_code=404,
-                detail="Document not found"
-            )
-
-        if document.status != "indexed":
-
-            raise HTTPException(
-                status_code=409,
-                detail="Document is not indexed"
-            )
+    question = validate_exchange(db, conversation_id, request, user.id)
 
     history = get_recent_messages(
         db,
@@ -196,9 +163,11 @@ def conversation_chat(
     key = build_cache_key(
         db=db,
         question=contextual_question,
+        owner_id=user.id,
         mode=request.mode,
         document_id=request.document_id,
-        top_k=request.top_k
+        top_k=request.top_k,
+        conversation_id=conversation_id
     )
 
     result = get_cached_response(key)
@@ -214,6 +183,7 @@ def conversation_chat(
                 result = answer_question(
                     db=db,
                     question=contextual_question,
+                    owner_id=user.id,
                     document_id=request.document_id,
                     top_k=request.top_k
                 )
@@ -223,6 +193,7 @@ def conversation_chat(
                 result = run_research(
                     db=db,
                     question=contextual_question,
+                    owner_id=user.id,
                     document_id=request.document_id,
                     top_k=request.top_k
                 )
@@ -238,19 +209,22 @@ def conversation_chat(
             db=db,
             conversation_id=conversation_id,
             question=question,
-            response=result,
+            response={**result, "provider_attempts_this_request": 0 if cache_hit else result.get("generation_attempts", 0)},
             mode=request.mode,
             cached=cache_hit
         )
+
+    except GenerationUnavailable as error:
+        db.rollback()
+        raise HTTPException(error.status_code, str(error)) from error
 
     except errors.APIError as error:
 
         db.rollback()
 
         logger.warning(
-            "Conversation LLM error: %s - %s",
-            error.code,
-            error.message
+            "Conversation LLM error: %s",
+            error.code
         )
 
         if error.code == 429:
@@ -287,23 +261,47 @@ def conversation_chat(
         ) from error
 
 
+@router.post("/{conversation_id}/research/stream", responses={200: {"content": {"text/event-stream": {}}}})
+def stream_research(
+    conversation_id: int, request: ResearchStreamRequest, http_request: Request,
+    user: CurrentUser, db: Session = Depends(get_db),
+):
+    """Stream progress and the saved result. Retry a disconnected request with the same UUID."""
+    owned_or_404(db, Conversation, conversation_id, user.id)
+    if not request.question.strip():
+        raise HTTPException(422, "Question cannot be empty")
+    if request.document_id is not None:
+        completed = db.scalar(select(Message.id).where(
+            Message.conversation_id == conversation_id, Message.request_id == request.request_id,
+        ))
+        if completed is None:
+            validate_exchange(db, conversation_id, request, user.id)
+    owner_id = user.id
+    db.close()
+    return StreamingResponse(
+        research_events(http_request, conversation_id, request, owner_id),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )
+
+
+@router.delete("/{conversation_id}/research/stream/{request_id}")
+def stop_research(
+    conversation_id: int, request_id: UUID, user: CurrentUser, db: Session = Depends(get_db),
+):
+    """Request cooperative cancellation of an active research stream."""
+    owned_or_404(db, Conversation, conversation_id, user.id)
+    return {"cancellation_requested": cancel_research(user.id, conversation_id, request_id)}
+
+
 @router.delete("/{conversation_id}")
 def delete_conversation(
     conversation_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    conversation = db.get(
-        Conversation,
-        conversation_id
-    )
-
-    if conversation is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
+    conversation = owned_or_404(db, Conversation, conversation_id, user.id)
 
     db.delete(conversation)
     db.commit()

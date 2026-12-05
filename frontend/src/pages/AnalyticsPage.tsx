@@ -24,6 +24,10 @@ interface AnalyticsOverview {
   quick_answers: number;
   research_answers: number;
   cache_hit_rate: number;
+  generation_attempts: number;
+  fallback_calls: number;
+  average_generation_ms: number | null;
+  answer_models: { model: string; answers: number }[];
 
 }
 
@@ -168,6 +172,25 @@ export default function AnalyticsPage() {
 
       </div>
 
+
+      <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
+        <h2 className="font-semibold">Generation activity</h2>
+        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+          <div><dt className="text-slate-400">Provider attempts</dt><dd>{data.generation_attempts}</dd></div>
+          <div><dt className="text-slate-400">Successful fallback calls</dt><dd>{data.fallback_calls}</dd></div>
+          <div><dt className="text-slate-400">Average generation time</dt>
+            <dd>{data.average_generation_ms === null ? '?' : (data.average_generation_ms / 1000).toFixed(1) + ' s'}</dd></div>
+        </dl>
+        {data.answer_models.length > 0 && (
+          <ul className="mt-4 space-y-2 text-sm">
+            {data.answer_models.map(item => (
+              <li className="flex justify-between gap-4 text-slate-300" key={item.model}>
+                <span>{item.model}</span><span>{item.answers} answers</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="grid md:grid-cols-2
         gap-5">

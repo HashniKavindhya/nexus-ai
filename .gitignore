@@ -9,6 +9,8 @@ venv/
 .env
 .env.*
 !.env.example
+# Local screenshot contains a signed-in account identifier.
+/assets/settings.png
 
 # Frontend
 node_modules/

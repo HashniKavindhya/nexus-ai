@@ -7,9 +7,11 @@ from fastapi import (
 
 from fastapi.responses import Response
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
 
 from app.models import (
     Conversation,
@@ -40,12 +42,14 @@ router = APIRouter(
 )
 def download_report(
     message_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    message = db.get(
-        Message,
-        message_id
+    message = db.scalar(
+        select(Message).join(Message.conversation).where(
+            Message.id == message_id, Conversation.owner_id == user.id
+        )
     )
 
     if message is None:
@@ -65,20 +69,8 @@ def download_report(
             detail="Message has no research report"
         )
 
-    conversation = db.get(
-        Conversation,
-        message.conversation_id
-    )
-
-    if conversation is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found"
-        )
-
     pdf_data = generate_research_report(
-        conversation,
+        message.conversation,
         message
     )
 

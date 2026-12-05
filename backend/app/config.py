@@ -18,6 +18,12 @@ DATABASE_URL = URL.create(
     port=int(os.environ["DB_PORT"]),
     database=os.environ["DB_NAME"]
 )
+
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
+if SESSION_TTL_SECONDS <= 0:
+    raise ValueError("SESSION_TTL_SECONDS must be positive")
+
 # Document storage settings
 
 UPLOAD_DIR = BASE_DIR / "uploads"
@@ -52,7 +58,7 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 LLM_MODEL = os.getenv(
     "LLM_MODEL",
-    "gemini-4-hydrogen"
+    "gemini-3.1-flash-lite"
 )
 
 MAX_CONTEXT_CHARACTERS = 24000
@@ -68,6 +74,15 @@ MAX_AGENT_REVISIONS = 1
 AGENT_RECURSION_LIMIT = 20
 
 MAX_AGENT_EVIDENCE = 10
+
+# Execution policy. SDK retries are disabled in favor of this shared budget.
+LLM_TIMEOUT_SECONDS = max(1, int(os.getenv("LLM_TIMEOUT_SECONDS", "12")))
+LLM_RETRIES = max(0, min(2, int(os.getenv("LLM_RETRIES", "1"))))
+LLM_MAX_ATTEMPTS = max(1, int(os.getenv("LLM_MAX_ATTEMPTS", "8")))
+LLM_COOLDOWN_SECONDS = max(1, int(os.getenv("LLM_COOLDOWN_SECONDS", "30")))
+LLM_BREAKER_THRESHOLD = max(1, int(os.getenv("LLM_BREAKER_THRESHOLD", "2")))
+WORKFLOW_TIMEOUT_SECONDS = max(1, int(os.getenv("WORKFLOW_TIMEOUT_SECONDS", "75")))
+MAX_RESEARCH_STREAMS = max(1, int(os.getenv("MAX_RESEARCH_STREAMS", "4")))
 
 # Redis configuration
 

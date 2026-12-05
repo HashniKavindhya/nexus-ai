@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
+from app.services.auth_service import CurrentUser
+from app.services.ownership import owned_or_404
+from app.services.corpus import advance_corpus_revision
 from app.models import Document, DocumentPage
 from app.config import MAX_FILE_SIZE
 
@@ -48,6 +51,7 @@ router = APIRouter(
     status_code=201
 )
 def upload_document(
+    user: CurrentUser,
     file: UploadFile = File(...),
     title: str = Form(...),
     db: Session = Depends(get_db)
@@ -85,7 +89,8 @@ def upload_document(
 
         existing = db.scalar(
             select(Document).where(
-                Document.file_hash == file_hash
+                Document.file_hash == file_hash,
+                Document.owner_id == user.id
             )
         )
 
@@ -109,6 +114,7 @@ def upload_document(
     try:
 
         document = Document(
+            owner_id=user.id,
             title=title,
             filename=filename,
             stored_filename=stored_filename,
@@ -158,10 +164,12 @@ def upload_document(
 )
 def create_document(
     request: DocumentCreate,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
     document = Document(
+        owner_id=user.id,
         title=request.title,
         filename=request.filename
     )
@@ -179,11 +187,12 @@ def create_document(
     response_model=list[DocumentResponse]
 )
 def get_documents(
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
     return db.scalars(
-        select(Document).order_by(Document.id)
+        select(Document).where(Document.owner_id == user.id).order_by(Document.id)
     ).all()
 
 
@@ -194,17 +203,11 @@ def get_documents(
 )
 def get_document(
     document_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    document = db.get(Document, document_id)
-
-    if document is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found"
-        )
+    document = owned_or_404(db, Document, document_id, user.id)
 
     return document
 
@@ -216,15 +219,11 @@ def get_document(
 )
 def get_document_pages(
     document_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(Document, document_id) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found"
-        )
+    owned_or_404(db, Document, document_id, user.id)
 
     return db.scalars(
         select(DocumentPage)
@@ -237,21 +236,17 @@ def get_document_pages(
 @router.delete("/{document_id}")
 def delete_document(
     document_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    document = db.get(Document, document_id)
-
-    if document is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found"
-        )
+    document = owned_or_404(db, Document, document_id, user.id)
 
     stored_filename = document.stored_filename
 
     db.delete(document)
+    db.flush()
+    advance_corpus_revision(db, user.id)
     db.commit()
 
     remove_file(stored_filename)
@@ -263,21 +258,18 @@ def delete_document(
 @router.post("/{document_id}/index")
 def index_uploaded_document(
     document_id: int,
+    user: CurrentUser,
     db: Session = Depends(get_db)
 ):
 
-    if db.get(Document, document_id) is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Document not found"
-        )
+    owned_or_404(db, Document, document_id, user.id)
 
     try:
 
         return index_document(
             db,
-            document_id
+            document_id,
+            owner_id=user.id
         )
 
     except ValueError as error:

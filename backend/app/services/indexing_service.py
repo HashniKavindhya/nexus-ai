@@ -1,5 +1,6 @@
 
 from sqlalchemy import select, delete
+from app.services.corpus import advance_corpus_revision
 
 from app.models import (
     Document,
@@ -16,11 +17,11 @@ from app.services.embedding_service import (
 )
 
 
-def index_document(db, document_id):
+def index_document(db, document_id, *, owner_id):
 
     document = db.scalar(
         select(Document)
-        .where(Document.id == document_id)
+        .where(Document.id == document_id, Document.owner_id == owner_id)
         .with_for_update()
     )
 
@@ -76,7 +77,8 @@ def index_document(db, document_id):
 
     for chunk, embedding in zip(
         chunk_records,
-        embeddings
+        embeddings,
+        strict=True
     ):
 
         record = DocumentChunk(
@@ -90,6 +92,7 @@ def index_document(db, document_id):
         db.add(record)
 
     document.status = "indexed"
+    advance_corpus_revision(db, owner_id)
 
     db.commit()
 

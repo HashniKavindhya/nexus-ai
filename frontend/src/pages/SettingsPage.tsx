@@ -13,6 +13,9 @@ interface HealthResponse {
   status: string;
   service: string;
   redis: string;
+  postgres: string;
+  schema: string;
+  llm: string;
 }
 
 export default function SettingsPage() {
@@ -64,7 +67,7 @@ export default function SettingsPage() {
 
           <Database className="text-red-400" />
 
-          <span>Redis Cache</span>
+          <span>Redis (cache and sign-in limits)</span>
 
           <span className="ml-auto
             text-slate-400">
@@ -75,6 +78,16 @@ export default function SettingsPage() {
 
         </div>
 
+      </div>
+
+      <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-3">
+        <h2 className="font-semibold">Readiness</h2>
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          <dt>Application</dt><dd>{health.data?.status ?? 'Unknown'}</dd>
+          <dt>PostgreSQL</dt><dd>{health.data?.postgres ?? 'Unknown'}</dd>
+          <dt>Database schema</dt><dd>{health.data?.schema ?? 'Unknown'}</dd>
+          <dt>Gemini observation</dt><dd>{health.data?.llm?.replaceAll('_', ' ') ?? 'Unknown'}</dd>
+        </dl>
       </div>
 
       <div className="rounded-xl

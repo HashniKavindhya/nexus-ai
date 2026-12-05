@@ -1,20 +1,22 @@
 # NexusAI — Multi-Agent Research Intelligence Platform
 
-NexusAI is a full-stack AI-powered research assistant designed to transform PDF documents into searchable knowledge and generate evidence-grounded research findings.
+NexusAI V2 is a local portfolio application that turns PDFs into searchable evidence for document-grounded research.
 
 The platform combines Retrieval-Augmented Generation (RAG), semantic vector search, multi-agent orchestration, persistent conversation memory and automated research reporting.
 
 ## Features
 
+- Account-scoped documents, conversations, search and reports
+- Live Deep Research timeline with cancellation and retry-safe persistence
 - PDF document upload, extraction and indexing
 - Semantic search using Sentence Transformers
-- PostgreSQL vector storage with pgvector and HNSW indexing
+- Account-scoped exact vector retrieval with pgvector and a reproducible HNSW comparison
 - Document-grounded question answering using Gemini
 - Multi-agent research workflows using LangGraph
 - Query decomposition and round-robin evidence retrieval
 - Automated citation validation and repair
 - LLM-based evidence verification and bounded answer revision
-- Automatic language model fallback
+- Configurable Gemini fallback and model-level circuit breakers
 - Redis response caching
 - Persistent conversation history
 - Downloadable PDF research reports
@@ -22,6 +24,10 @@ The platform combines Retrieval-Augmented Generation (RAG), semantic vector sear
 - Responsive React and TypeScript interface
 
 ## Application Screenshots
+
+### Sign In and Registration
+![Sign In](assets/login.png)
+![Registration](assets/register.png)
 
 ### Research Workspace
 ![Research Workspace](assets/workspace.png)
@@ -115,100 +121,36 @@ nexus-ai/
 └── README.md
 ```
 
-## Getting Started
+## Run locally
 
-### Prerequisites
+Prerequisites include Docker Desktop with Compose and a local `backend/.env` based on [the environment example](backend/.env.example). Keep the stack on loopback. Use the correct database password if you already have a Compose volume, and back up any existing database and uploads before applying a migration.
 
-- Docker and Docker Compose
-- Google Gemini API key
-- Internet connection for initial dependency and model downloads
-
-### Environment Configuration
-
-Copy `backend/.env.example` to `backend/.env`.
-
-Configure the database password and Gemini API key. Select a Gemini model available under your API project's quota.
-
-Never commit the actual `.env` file.
-
-### Run with Docker
-
-```bash
+```powershell
+docker compose --env-file backend/.env config --quiet
 docker compose --env-file backend/.env up --build -d
 ```
 
-Open:
+Open `http://localhost:5173/register` to create a local account. Use `http://localhost:8082/docs` for developer API documentation. The backend applies Alembic on startup. If you want to work outside Docker, use a Python 3.12 environment and PostgreSQL with pgvector and Redis on loopback. From `backend`, run `python -m alembic upgrade head` and `python -m uvicorn app.main:app --host 127.0.0.1 --port 8082`. From `frontend`, run `npm.cmd ci` then `npm.cmd run dev` in a separate terminal.
 
-- Frontend: http://localhost:5173
-- Backend documentation: http://localhost:8082/docs
+For a recruiter demo, create two accounts, upload and index a synthetic PDF in one, and show that the other account cannot see it. Show Quick Chat evidence, the Deep Research timeline, a downloaded PDF report and scoped analytics. Live generation uses your configured Gemini account and sends relevant excerpts for processing. The automated tests use mocked Gemini and require no provider key.
 
-### Local Development
+## Verification and documentation
 
-Configure PostgreSQL with pgvector and start Redis.
+| Guide | Contents |
+| --- | --- |
+| [Testing and demo](docs/TESTING.md) | Windows setup, actual commands, browser walkthrough, SQL checks and troubleshooting |
+| [Architecture](docs/ARCHITECTURE.md) | Services, data ownership, request flows and reliability |
+| [API](docs/API.md) | Authentication, main endpoints and SSE contract |
+| [Security](docs/SECURITY.md) | Local trust boundary, privacy and known limitations |
+| [Benchmarks](docs/BENCHMARKS.md) | Reproducible retrieval results and their limitations |
+| [Release](docs/RELEASE.md) | Final review checklist and draft GitHub release notes |
 
-```bash
-cd backend
-pip install -r requirements.txt
-alembic upgrade head
-python -m uvicorn app.main:app --reload --port 8082
-```
-
-In a separate terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Running Tests
-
-```bash
-cd backend
-python -m pytest tests -v
-```
-
-```bash
-cd frontend
-npm run lint
-npm run build
-```
-
-## Engineering Highlights
-
-- Modular service-oriented backend architecture
-- Structured LLM responses with Pydantic
-- Conditional agent routing and bounded reflection loops
-- Deterministic citation validation
-- Automatic model fallback for temporary provider failures
-- Document-aware cache invalidation
-- Graceful degradation when Redis is unavailable
-- Persistent relational and JSONB conversation storage
-
-## Limitations
-
-NexusAI Version 1.0 is a single-user local research prototype.
-
-AI-generated findings and automated verification may contain errors. Original documents should always be reviewed before relying on research conclusions.
-
-Gemini API availability and usage depend on provider quotas. Docker integration and automated workflows should be verified in the target environment.
-
-Authentication, multi-user isolation, live agent streaming and public production deployment are planned future improvements.
-
-## Future Improvements
-
-- User authentication and authorization
-- Multi-user document isolation
-- Local open-weight language model integration
-- Live agent execution streaming
-- Retrieval quality benchmarking
-- Automated factual-grounding evaluation
-- Production deployment
+NexusAI V2 is a local portfolio application. Its generated findings can be incomplete or inaccurate, and citations should be checked against the source PDF. No hosted demo or cloud account is required.
 
 ## Author
 
 **Hashni Kavindhya**
 
-Computer Science undergraduate | AI Engineering | Full-Stack Development
+Computer Science undergraduate focused on AI engineering and full-stack development.
 
-GitHub: https://github.com/HashniKavindhya
+[GitHub](https://github.com/HashniKavindhya)

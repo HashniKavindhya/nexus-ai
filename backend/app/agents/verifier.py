@@ -19,7 +19,7 @@ from app.prompts.agent_prompts import (
 from app.agents.state import add_activity
 
 
-def verifier_node(state):
+def verifier_node(state, *, execution):
 
     draft = LLMAnswer.model_validate(
         state["draft"]
@@ -75,7 +75,9 @@ Review the answer against the evidence.
     review = generate_structured(
         prompt=prompt,
         system_prompt=VERIFICATION_PROMPT,
-        schema=VerificationResult
+        schema=VerificationResult,
+        execution=execution,
+        stage="verifier"
     )
 
     approved = (

@@ -16,20 +16,17 @@ def semantic_search(
     db,
     question,
     top_k=5,
-    document_id=None
+    document_id=None,
+    *,
+    owner_id
 ):
 
     query_embedding = generate_query_embedding(
         question
     )
 
-    distance = (
-        DocumentChunk.embedding.cosine_distance(
-            query_embedding
-        )
-    )
-
-    statement = (
+    # Rank only the caller's chunks before applying top-k.
+    candidates = (
         select(
             DocumentChunk.id.label("chunk_id"),
             DocumentChunk.text,
@@ -38,7 +35,7 @@ def semantic_search(
             Document.id.label("document_id"),
             Document.title,
             Document.filename,
-            distance.label("distance")
+            DocumentChunk.embedding
         )
         .join(
             DocumentPage,
@@ -48,16 +45,27 @@ def semantic_search(
             Document,
             DocumentPage.document_id == Document.id
         )
-        .where(Document.status == "indexed")
-        .order_by(distance)
-        .limit(top_k)
+        .where(Document.owner_id == owner_id, Document.status == "indexed")
     )
 
     if document_id is not None:
 
-        statement = statement.where(
+        candidates = candidates.where(
             Document.id == document_id
         )
+
+    owned_chunks = candidates.cte("owned_chunks").prefix_with("MATERIALIZED")
+    distance = owned_chunks.c.embedding.cosine_distance(query_embedding)
+    statement = select(
+        owned_chunks.c.chunk_id,
+        owned_chunks.c.text,
+        owned_chunks.c.chunk_number,
+        owned_chunks.c.page_number,
+        owned_chunks.c.document_id,
+        owned_chunks.c.title,
+        owned_chunks.c.filename,
+        distance.label("distance"),
+    ).order_by(distance, owned_chunks.c.chunk_id).limit(top_k)
 
     rows = db.execute(statement).all()
 

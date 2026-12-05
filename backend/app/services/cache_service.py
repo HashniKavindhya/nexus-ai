@@ -9,11 +9,7 @@ from sqlalchemy import select
 
 from app.cache import redis_client
 
-from app.models import (
-    Document,
-    DocumentPage,
-    DocumentChunk
-)
+from app.models import User
 
 from app.config import (
     CACHE_ENABLED,
@@ -30,49 +26,29 @@ def build_cache_key(
     question,
     mode,
     document_id,
-    top_k
+    top_k,
+    conversation_id,
+    *,
+    owner_id
 ):
 
-    statement = (
-        select(
-            Document.id,
-            Document.file_hash,
-            DocumentChunk.id
-        )
-        .join(
-            DocumentPage,
-            DocumentPage.document_id == Document.id
-        )
-        .join(
-            DocumentChunk,
-            DocumentChunk.page_id == DocumentPage.id
-        )
-        .where(Document.status == "indexed")
-        .order_by(
-            Document.id,
-            DocumentChunk.id
-        )
-    )
+    if not CACHE_ENABLED:
+        return None
 
-    if document_id is not None:
-
-        statement = statement.where(
-            Document.id == document_id
-        )
-
-    records = [
-        list(row)
-        for row in db.execute(statement).all()
-    ]
+    revision = db.scalar(select(User.corpus_revision).where(User.id == owner_id))
+    if revision is None:
+        return None
 
     payload = {
-        "cache_version": 1,
+        "cache_version": 4,
+        "owner_id": owner_id,
+        "conversation_id": conversation_id,
         "question": question.strip(),
         "mode": mode,
         "model": LLM_MODEL,
         "document_id": document_id,
         "top_k": top_k,
-        "documents": records
+        "corpus_revision": revision
     }
 
     serialized = json.dumps(
@@ -89,7 +65,7 @@ def build_cache_key(
 
 def get_cached_response(key):
 
-    if not CACHE_ENABLED:
+    if key is None:
         return None
 
     try:
@@ -99,7 +75,8 @@ def get_cached_response(key):
         if value is None:
             return None
 
-        return json.loads(value)
+        response = json.loads(value)
+        return response if isinstance(response, dict) else None
 
     except (RedisError, ValueError):
 
@@ -112,7 +89,7 @@ def get_cached_response(key):
 
 def cache_response(key, response):
 
-    if not CACHE_ENABLED:
+    if key is None:
         return
 
     # Do not cache unsuccessful AI responses
