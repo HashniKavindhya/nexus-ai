@@ -82,8 +82,8 @@ def test_two_account_isolation(monkeypatch, tmp_path):
             file.new_page().insert_text((72, 72), text)
             return file.tobytes()
 
-    with TestClient(app, client=("127.0.0.21", 10001)) as alice, TestClient(
-        app, client=("127.0.0.22", 10002)
+    with TestClient(app, base_url="http://localhost", client=("127.0.0.21", 10001)) as alice, TestClient(
+        app, base_url="http://localhost", client=("127.0.0.22", 10002)
     ) as bob:
         alice_id, alice_headers = sign_in(alice, "alice")
         bob_id, bob_headers = sign_in(bob, "bob")
@@ -138,7 +138,7 @@ def test_two_account_isolation(monkeypatch, tmp_path):
 
         active_request = {"question": "What evidence is available?", "top_k": 1, "request_id": str(uuid4())}
         stream_path = f"/api/conversations/{cid}/research/stream"
-        with TestClient(app) as anonymous:
+        with TestClient(app, base_url="http://localhost") as anonymous:
             assert anonymous.post(stream_path, json=active_request).status_code == 401
         assert alice.post(stream_path, json=active_request).status_code == 403
         assert bob.post(stream_path, json=active_request, headers=bob_headers).status_code == 404

@@ -16,7 +16,7 @@ export interface ResearchRequest {
 export function requestCancellation(run: ResearchRequest) {
   return apiRequest<{ cancellation_requested: boolean }>(
     `/conversations/${run.conversationId}/research/stream/${run.requestId}`,
-    { method: 'DELETE' }
+    { method: 'DELETE', signal: AbortSignal.timeout(5000) }
   );
 }
 

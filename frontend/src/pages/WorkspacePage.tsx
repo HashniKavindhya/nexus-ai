@@ -429,6 +429,9 @@ export default function WorkspacePage() {
                       {message.content}
                     </p>
                   : <ReactMarkdown
+                      skipHtml
+                      disallowedElements={['img']}
+                      components={{ a: ({ node: _node, ...props }) => <a {...props} rel="noreferrer" /> }}
                       remarkPlugins={[remarkGfm]}
                     >
                       {message.content}

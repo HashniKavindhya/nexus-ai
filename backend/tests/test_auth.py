@@ -32,7 +32,7 @@ def auth_client(monkeypatch):
     monkeypatch.setattr(auth_service, "redis_client", redis)
     app.dependency_overrides[get_db] = get_test_db
     try:
-        with TestClient(app) as client:
+        with TestClient(app, base_url="http://localhost") as client:
             yield client, database, redis
     finally:
         del app.dependency_overrides[get_db]

@@ -2,6 +2,7 @@ from contextlib import closing
 
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
+from langsmith import tracing_context
 
 from app.agents.analyst import analyst_node
 from app.agents.planner import planner_node
@@ -65,7 +66,8 @@ def run_research(db, question, document_id=None, top_k=5, *, owner_id, execution
         "verification_feedback": "", "activity": [],
     }
     result = None
-    with closing(graph.stream(
+    # Graph state includes document excerpts and draft answers. Keep traces local.
+    with tracing_context(enabled=False), closing(graph.stream(
         initial_state,
         config={"recursion_limit": AGENT_RECURSION_LIMIT},
         stream_mode=["custom", "updates"],

@@ -12,14 +12,20 @@ from app.services import health
 def test_liveness_does_not_probe_dependents(monkeypatch):
     connect = Mock(side_effect=AssertionError("No dependency probe expected"))
     monkeypatch.setattr(health.engine, "connect", connect)
-    assert TestClient(app).get("/api/live").json() == {"status": "alive"}
+    assert TestClient(app, base_url="http://localhost").get("/api/live").json() == {"status": "alive"}
     connect.assert_not_called()
+
+
+def test_api_rejects_nonlocal_host():
+    client = TestClient(app, base_url="http://localhost")
+    answer = client.get("/api/live", headers={"Host": "example.test:8082"})
+    assert answer.status_code == 400
 
 
 def test_readiness_distinguishes_dependency_and_llm_status(monkeypatch):
     monkeypatch.setattr(health, "check_redis", lambda: True)
     monkeypatch.setattr(health.circuits, "observed_health", lambda: "unverified")
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     connection = Mock()
     connection.__enter__ = Mock(return_value=connection)
     connection.__exit__ = Mock(return_value=False)

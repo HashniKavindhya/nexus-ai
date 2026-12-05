@@ -3,6 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import SESSION_COOKIE_SECURE
 
@@ -28,6 +29,9 @@ app = FastAPI(
     redoc_url=None if SESSION_COOKIE_SECURE else "/redoc",
     openapi_url=None if SESSION_COOKIE_SECURE else "/openapi.json"
 )
+
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 
 # Register API routers
@@ -61,7 +65,7 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
     if request.url.path.startswith("/api/auth/"):
         return JSONResponse(
             status_code=422,
-            content={"detail": "Enter a valid email and password (registration requires 12?128 characters)."},
+            content={"detail": "Enter a valid email and password (registration requires 12 to 128 characters)."},
         )
     return await request_validation_exception_handler(request, error)
 
