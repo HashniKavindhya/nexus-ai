@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import SESSION_COOKIE_SECURE
 
-from app.cache import check_redis
+from app.services.health import readiness
 
 from app.routers import (
     auth,
@@ -75,15 +75,17 @@ def home():
     }
 
 
+@app.get("/api/live")
+def liveness():
+    return {"status": "alive"}
+
+
 @app.get("/api/health")
 def health_check():
+    return {"service": "NexusAI Backend", **readiness()}
 
-    return {
-        "status": "healthy",
-        "service": "NexusAI Backend",
-        "redis": (
-            "connected"
-            if check_redis()
-            else "unavailable"
-        )
-    }
+
+@app.get("/api/ready", responses={503: {"description": "A required service or schema is unavailable"}})
+def ready_check():
+    report = readiness()
+    return JSONResponse(report, status_code=200 if report["status"] == "ready" else 503)

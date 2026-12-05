@@ -74,7 +74,9 @@ jobs:
       - name: Run PostgreSQL, pgvector and Redis isolation tests
         env:
           NEXUS_RUN_INTEGRATION: "1"
-        run: python -m pytest tests/test_postgres_isolation.py -v
+        run: |
+          python -m pytest tests/test_postgres_isolation.py -v
+          python -m app.retrieval_eval --k 4 --runs 1
 
 
   frontend-build:

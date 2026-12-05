@@ -1,7 +1,9 @@
 
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     String,
     Integer,
     Boolean,
@@ -35,6 +37,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
+    corpus_revision: Mapped[int] = mapped_column(BigInteger, server_default="0")
 
 
 class UserSession(Base):
@@ -235,6 +238,9 @@ class Conversation(Base):
 class Message(Base):
 
     __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("conversation_id", "request_id", name="uq_messages_conversation_request"),)
+
+    request_id: Mapped[UUID | None] = mapped_column(nullable=True)
 
     id: Mapped[int] = mapped_column(
         Integer,

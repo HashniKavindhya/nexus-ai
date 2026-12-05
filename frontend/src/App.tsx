@@ -1,4 +1,5 @@
-﻿import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 
 import SessionProvider from './auth/SessionProvider';
 import { useSession } from './auth/session';
@@ -7,7 +8,7 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import AuthPage from './pages/AuthPage';
 import DocumentsPage from './pages/DocumentsPage';
 import SettingsPage from './pages/SettingsPage';
-import WorkspacePage from './pages/WorkspacePage';
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 
 function ProtectedLayout() {
   const { user } = useSession();
@@ -21,7 +22,9 @@ export default function App() {
         <Route path="login" element={<AuthPage key="login" />} />
         <Route path="register" element={<AuthPage key="register" registration />} />
         <Route element={<ProtectedLayout />}>
-          <Route index element={<WorkspacePage />} />
+          <Route index element={
+            <Suspense fallback={<p role="status">Loading workspace?</p>}><WorkspacePage /></Suspense>
+          } />
           <Route path="documents" element={<DocumentsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="settings" element={<SettingsPage />} />

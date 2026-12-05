@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from app.database import get_db
 from app.services.auth_service import CurrentUser
 from app.services.ownership import owned_or_404
+from app.services.corpus import advance_corpus_revision
 from app.models import Document, DocumentPage
 from app.config import MAX_FILE_SIZE
 
@@ -244,6 +245,8 @@ def delete_document(
     stored_filename = document.stored_filename
 
     db.delete(document)
+    db.flush()
+    advance_corpus_revision(db, user.id)
     db.commit()
 
     remove_file(stored_filename)

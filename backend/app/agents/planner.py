@@ -14,14 +14,16 @@ from app.prompts.agent_prompts import (
 from app.agents.state import add_activity
 
 
-def planner_node(state):
+def planner_node(state, *, execution):
 
     question = state["question"]
 
     plan = generate_structured(
         prompt=question,
         system_prompt=PLANNER_PROMPT,
-        schema=ResearchPlan
+        schema=ResearchPlan,
+        execution=execution,
+        stage="planner"
     )
 
     tasks = [

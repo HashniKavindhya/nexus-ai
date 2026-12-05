@@ -233,6 +233,53 @@ Remove-Item Env:NEXUS_RUN_INTEGRATION
 
 Set `NEXUS_INTEGRATION_MOCK_REDIS=1` only when validating the PostgreSQL portions locally without Redis. This mode does not exercise the Redis server or its rate-limit script.
 
+## Live research and reliability
+
+Deep Research in the workspace uses an authenticated POST stream. Quick Chat and the original synchronous endpoints remain available. Run the migration before starting the new backend. Compose applies it on backend startup.
+
+### Streaming API
+
+| Operation | Request | Behavior |
+| --- | --- | --- |
+| Open or reconnect | `POST /api/conversations/{id}/research/stream` | JSON `question`, `request_id` (UUID), optional `document_id`, and `top_k`. Use the same UUID and inputs when reconnecting. |
+| Cancel | `DELETE /api/conversations/{id}/research/stream/{request_id}` | Signals the active worker for this account. The browser can also abort the HTTP connection. |
+| Existing transcript | `GET /api/conversations/{id}/messages` | Returns the saved exchange if it committed before a disconnect. |
+
+Both streaming mutations require the session cookie and `X-CSRF-Token`. The stream emits JSON SSE data frames with a UTC `timestamp` and `type`. Lifecycle events are `research_started`, `stage_started`, `stage_completed`, `revision_requested`, `cache_hit`, `final`, `cancelled`, and `error`. Only `final` includes the saved answer, citations, and verification outcome. An `error` frame carries a safe `message` and numeric `status` after HTTP headers have been sent. Comment frames keep the connection open during slow stages. Nginx buffering is disabled so progress reaches the browser as it happens.
+
+### Execution architecture
+
+1. FastAPI checks the session, CSRF token, conversation ownership, and any selected document. The stream worker uses its own SQLAlchemy session and repeats the relevant ownership checks.
+2. LangGraph emits fixed-label events around actual planning, evidence retrieval, drafting, verification, revision, and reporting. The browser renders the timeline and calculates elapsed time locally.
+3. A transaction-scoped advisory lock prevents concurrent execution of the same conversation/request pair across workers. The user and assistant messages commit together, and PostgreSQL enforces uniqueness on the saved request ID. Reconnecting after a commit returns that saved message. Reconnecting before a commit can restart the workflow. Cancellation and disconnects stop work cooperatively, so a Gemini call already in flight can finish and a cancellation racing with commit can still leave one saved exchange.
+4. A request-scoped execution object follows each agent across threads. It records the configured model, actual Gemini response version when provided, per-stage attempts and outcomes, successful calls, fallbacks, citation repairs, revisions, and duration. On a cache hit or replay, the original generation metadata remains available and the current request reports zero provider attempts.
+5. Cache keys read one corpus revision from the account row. Indexing, deletion, and legacy ownership assignment update that revision in the same transaction as the underlying change. Revisions are conservative across the account, so changing any indexed document invalidates that account?s cached evidence.
+
+A **retry** repeats a transient failure on the same model. **Fallback** moves to another configured Gemini model. A **circuit breaker** temporarily stops sending traffic to a failing model and allows one probe after cooldown. Quota errors open a circuit immediately. Permanent provider errors return without retry or fallback. Model circuits and explicit cancellation signals are process-local. PostgreSQL idempotency still applies across workers. Keep fallback models eligible under your existing quota.
+
+| Environment variable | Default | Behavior |
+| --- | --- | --- |
+| `LLM_TIMEOUT_SECONDS` | 12 | Caps each SDK request, also bounded by remaining workflow time |
+| `LLM_RETRIES` | 1 | Same-model retry cap, configurable from 0 to 2 |
+| `LLM_MAX_ATTEMPTS` | 8 | Total SDK attempts across stages and models |
+| `LLM_BREAKER_THRESHOLD` | 2 | Consecutive transient failures that open a per-model circuit |
+| `LLM_COOLDOWN_SECONDS` | 30 | Time before the next half-open probe |
+| `WORKFLOW_TIMEOUT_SECONDS` | 75 | Deadline for research and Quick Chat execution checks |
+| `MAX_RESEARCH_STREAMS` | 4 | Concurrent streaming workers per process |
+
+`GET /api/live` checks FastAPI only. `GET /api/ready` returns `503` if PostgreSQL, the required schema, or Redis is unavailable. `GET /api/health` exposes the same dependency state for the Settings page and returns `200` for a responding API. Gemini status is observational and never sends a probe request. Analytics aggregate only the signed-in account's saved, non-cached generation attempts. In-flight and failed workflow metrics are available in logs, while historical messages without telemetry are excluded from generation latency and model summaries.
+
+### Retrieval evaluation
+
+Run against a disposable PostgreSQL database with pgvector and HNSW available. The runner creates temporary tables in one transaction and uses synthetic vectors, relevance labels, and a second owner with intentionally closer distractors.
+
+```powershell
+Set-Location backend
+python -m app.retrieval_eval --k 4 --runs 5
+```
+
+Recall measures how many relevant chunks were retrieved. Precision measures how many of the K slots were relevant. Mean reciprocal rank measures how early the first relevant chunk appeared. SQL timings include the database round trip and exclude the embedding model. The benchmark compares the application's exact owner-first query shape with a partial HNSW index scoped to one synthetic owner. It reports whether the index was used. The experiment does not establish latency or relevance on production corpora. The application continues to use exact owner-first ranking.
+
 ## Engineering Highlights
 
 - Modular service-oriented backend architecture

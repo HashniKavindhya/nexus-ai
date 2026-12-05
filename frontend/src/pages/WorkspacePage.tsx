@@ -19,6 +19,9 @@ import {
   Zap,
 } from 'lucide-react';
 
+import ResearchTimeline from '../components/ResearchTimeline';
+import { useResearchStream } from '../hooks/useResearchStream';
+
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -56,6 +59,7 @@ export default function WorkspacePage() {
     useState<number | null>(null);
 
   const queryClient = useQueryClient();
+  const research = useResearchStream();
 
   const conversations = useQuery({
     queryKey: ['conversations'],
@@ -80,6 +84,7 @@ export default function WorkspacePage() {
     mutationFn: createConversation,
 
     onSuccess: conversation => {
+      research.reset();
 
       setConversationId(conversation.id);
 
@@ -92,7 +97,8 @@ export default function WorkspacePage() {
 
   const chatMutation = useMutation({
 
-    mutationFn: async (text: string) => {
+    mutationFn: async (text: string | undefined) => {
+      if (text === undefined) return research.reconnect();
 
       let id = conversationId;
 
@@ -112,15 +118,20 @@ export default function WorkspacePage() {
         });
       }
 
-      return sendMessage(id, {
+      const payload = {
         question: text,
         document_id: documentId,
         top_k: 5,
         mode,
-      });
+      };
+      if (mode === 'research') return research.start(id, payload);
+      research.reset();
+      return sendMessage(id, payload);
     },
 
     onSuccess: message => {
+      if (!message) return;
+      void queryClient.invalidateQueries({ queryKey: ['analytics'] });
 
       setQuestion('');
 
@@ -188,6 +199,7 @@ export default function WorkspacePage() {
             disabled={busy}
             onClick={() => {
 
+              research.reset();
               setConversationId(c.id);
               chatMutation.reset();
 
@@ -556,7 +568,12 @@ export default function WorkspacePage() {
                   <span className="bg-slate-800
                   rounded-md px-2 py-1">
 
-                  Model: {message.response_data.model}
+                  Answer model: {message.response_data.configured_model
+                    ? message.response_data.answer_model ?? 'Unavailable'
+                    : message.response_data.model}
+                  {message.response_data.provider_attempts_this_request !== undefined && (
+                    <> ? {message.response_data.provider_attempts_this_request} provider attempts</>
+                  )}
 
                 </span>
 
@@ -615,7 +632,12 @@ export default function WorkspacePage() {
 
           ))}
 
-          {chatMutation.isPending && (
+          {research.status && (
+            <ResearchTimeline status={research.status} elapsed={research.elapsed} events={research.events}
+              cancel={() => void research.cancel()} reconnect={() => chatMutation.mutate(undefined)} />
+          )}
+
+          {chatMutation.isPending && !research.status && (
 
             <div className="rounded-xl
               bg-slate-950 p-4 space-y-3">

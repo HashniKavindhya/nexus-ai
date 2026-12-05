@@ -41,7 +41,9 @@ def validate_or_repair(
     question,
     generated_answer,
     context,
-    source_map
+    source_map,
+    *,
+    execution
 ):
 
     try:
@@ -56,8 +58,7 @@ def validate_or_repair(
     except ValueError as error:
 
         logger.warning(
-            "Attempting citation repair: %s",
-            error
+            "Attempting citation repair"
         )
 
         prompt = f"""
@@ -82,7 +83,9 @@ Correct the answer and its citations.
         repaired_answer = (
             generate_structured_answer(
                 prompt=prompt,
-                system_prompt=REPAIR_SYSTEM_PROMPT
+                system_prompt=REPAIR_SYSTEM_PROMPT,
+                execution=execution,
+                stage="citation_repair"
             )
         )
 

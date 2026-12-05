@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -126,6 +127,14 @@ class ChatResponse(BaseModel):
     insufficient_evidence: bool
     retrieved_chunks: int
     model: str
+    answer_model: str | None = None
+    configured_model: str | None = None
+    models_attempted: list[str] = Field(default_factory=list)
+    generation_attempts: int = 0
+    successful_calls: int = 0
+    fallback_count: int = 0
+    duration_ms: int = 0
+    generation_stages: list[dict] = Field(default_factory=list)
     citation_repairs: int = 0
     models_used: list[str] = Field(
     default_factory=list
@@ -209,6 +218,10 @@ class MessageResponse(BaseModel):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+
+class ResearchStreamRequest(ChatRequest):
+    request_id: UUID
 
 
 class ConversationChatRequest(ChatRequest):

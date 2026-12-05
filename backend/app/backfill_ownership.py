@@ -1,4 +1,4 @@
-﻿"""Preview or explicitly assign legacy NexusAI records to one account."""
+"""Preview or explicitly assign legacy NexusAI records to one account."""
 
 import argparse
 
@@ -6,6 +6,7 @@ from sqlalchemy import func, select, text, update
 
 from app.database import SessionLocal
 from app.models import Conversation, Document, User
+from app.services.corpus import advance_corpus_revision
 
 
 def main():
@@ -25,6 +26,8 @@ def main():
             unowned = model.owner_id.is_(None)
             if args.apply:
                 count = db.execute(update(model).where(unowned).values(owner_id=user.id)).rowcount
+                if model is Document and count:
+                    advance_corpus_revision(db, user.id)
             else:
                 count = db.scalar(select(func.count()).select_from(model).where(unowned))
             action = "Assigned" if args.apply else "Would assign"

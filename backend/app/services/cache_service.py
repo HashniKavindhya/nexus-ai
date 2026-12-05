@@ -9,11 +9,7 @@ from sqlalchemy import select
 
 from app.cache import redis_client
 
-from app.models import (
-    Document,
-    DocumentPage,
-    DocumentChunk
-)
+from app.models import User
 
 from app.config import (
     CACHE_ENABLED,
@@ -39,40 +35,12 @@ def build_cache_key(
     if not CACHE_ENABLED:
         return None
 
-    statement = (
-        select(
-            Document.id,
-            Document.file_hash,
-            DocumentChunk.id
-        )
-        .join(
-            DocumentPage,
-            DocumentPage.document_id == Document.id
-        )
-        .join(
-            DocumentChunk,
-            DocumentChunk.page_id == DocumentPage.id
-        )
-        .where(Document.owner_id == owner_id, Document.status == "indexed")
-        .order_by(
-            Document.id,
-            DocumentChunk.id
-        )
-    )
-
-    if document_id is not None:
-
-        statement = statement.where(
-            Document.id == document_id
-        )
-
-    records = [
-        list(row)
-        for row in db.execute(statement).all()
-    ]
+    revision = db.scalar(select(User.corpus_revision).where(User.id == owner_id))
+    if revision is None:
+        return None
 
     payload = {
-        "cache_version": 3,
+        "cache_version": 4,
         "owner_id": owner_id,
         "conversation_id": conversation_id,
         "question": question.strip(),
@@ -80,7 +48,7 @@ def build_cache_key(
         "model": LLM_MODEL,
         "document_id": document_id,
         "top_k": top_k,
-        "documents": records
+        "corpus_revision": revision
     }
 
     serialized = json.dumps(

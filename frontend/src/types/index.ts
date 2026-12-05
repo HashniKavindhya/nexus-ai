@@ -33,6 +33,12 @@ export interface ResearchResponse {
   insufficient_evidence: boolean;
   retrieved_chunks: number;
   model: string;
+  answer_model?: string | null;
+  configured_model?: string;
+  generation_attempts?: number;
+  provider_attempts_this_request?: number;
+  duration_ms?: number;
+  fallback_count?: number;
   models_used?: string[];
   citation_repairs?: number;
 

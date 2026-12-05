@@ -8,6 +8,7 @@ from fastapi import (
 )
 
 from google.genai import errors
+from app.services.execution import GenerationUnavailable
 from pydantic import ValidationError
 
 from sqlalchemy.orm import Session
@@ -76,6 +77,9 @@ def chat(
             top_k=request.top_k,
             document_id=request.document_id
         )
+
+    except GenerationUnavailable as error:
+        raise HTTPException(error.status_code, str(error)) from error
 
     except errors.APIError as error:
 

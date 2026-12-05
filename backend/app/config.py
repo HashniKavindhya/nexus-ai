@@ -75,6 +75,15 @@ AGENT_RECURSION_LIMIT = 20
 
 MAX_AGENT_EVIDENCE = 10
 
+# Execution policy. SDK retries are disabled in favor of this shared budget.
+LLM_TIMEOUT_SECONDS = max(1, int(os.getenv("LLM_TIMEOUT_SECONDS", "12")))
+LLM_RETRIES = max(0, min(2, int(os.getenv("LLM_RETRIES", "1"))))
+LLM_MAX_ATTEMPTS = max(1, int(os.getenv("LLM_MAX_ATTEMPTS", "8")))
+LLM_COOLDOWN_SECONDS = max(1, int(os.getenv("LLM_COOLDOWN_SECONDS", "30")))
+LLM_BREAKER_THRESHOLD = max(1, int(os.getenv("LLM_BREAKER_THRESHOLD", "2")))
+WORKFLOW_TIMEOUT_SECONDS = max(1, int(os.getenv("WORKFLOW_TIMEOUT_SECONDS", "75")))
+MAX_RESEARCH_STREAMS = max(1, int(os.getenv("MAX_RESEARCH_STREAMS", "4")))
+
 # Redis configuration
 
 REDIS_URL = os.getenv(

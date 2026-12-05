@@ -1,5 +1,4 @@
 
-from app.config import LLM_MODEL
 
 from app.schemas import LLMAnswer
 
@@ -76,7 +75,6 @@ def reporter_node(state):
             state.get("source_map", {})
         ),
 
-        "model": LLM_MODEL,
 
         "objective": state["objective"],
 

@@ -7,7 +7,12 @@ from fastapi import (
     HTTPException
 )
 
+from fastapi import Request
+from fastapi.responses import StreamingResponse
 from google.genai import errors
+from app.services.execution import GenerationUnavailable
+from app.services.research_stream import cancel_research, research_events
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,15 +23,15 @@ from app.services.ownership import owned_or_404
 
 from app.models import (
     Conversation,
-    Message,
-    Document
+    Message
 )
 
 from app.schemas import (
     ConversationCreate,
     ConversationResponse,
     MessageResponse,
-    ConversationChatRequest
+    ConversationChatRequest,
+    ResearchStreamRequest
 )
 
 from app.services.rag_service import (
@@ -40,7 +45,8 @@ from app.agents.workflow import (
 from app.services.conversation_service import (
     get_recent_messages,
     build_contextual_question,
-    save_conversation_exchange
+    save_conversation_exchange,
+    validate_exchange
 )
 
 from app.services.cache_service import (
@@ -140,27 +146,7 @@ def conversation_chat(
     db: Session = Depends(get_db)
 ):
 
-    owned_or_404(db, Conversation, conversation_id, user.id)
-
-    question = request.question.strip()
-
-    if not question:
-
-        raise HTTPException(
-            status_code=422,
-            detail="Question cannot be empty"
-        )
-
-    if request.document_id is not None:
-
-        document = owned_or_404(db, Document, request.document_id, user.id)
-
-        if document.status != "indexed":
-
-            raise HTTPException(
-                status_code=409,
-                detail="Document is not indexed"
-            )
+    question = validate_exchange(db, conversation_id, request, user.id)
 
     history = get_recent_messages(
         db,
@@ -223,10 +209,14 @@ def conversation_chat(
             db=db,
             conversation_id=conversation_id,
             question=question,
-            response=result,
+            response={**result, "provider_attempts_this_request": 0 if cache_hit else result.get("generation_attempts", 0)},
             mode=request.mode,
             cached=cache_hit
         )
+
+    except GenerationUnavailable as error:
+        db.rollback()
+        raise HTTPException(error.status_code, str(error)) from error
 
     except errors.APIError as error:
 
@@ -269,6 +259,39 @@ def conversation_chat(
             status_code=500,
             detail="Unable to process conversation"
         ) from error
+
+
+@router.post("/{conversation_id}/research/stream", responses={200: {"content": {"text/event-stream": {}}}})
+def stream_research(
+    conversation_id: int, request: ResearchStreamRequest, http_request: Request,
+    user: CurrentUser, db: Session = Depends(get_db),
+):
+    """Stream progress and the saved result. Retry a disconnected request with the same UUID."""
+    owned_or_404(db, Conversation, conversation_id, user.id)
+    if not request.question.strip():
+        raise HTTPException(422, "Question cannot be empty")
+    if request.document_id is not None:
+        completed = db.scalar(select(Message.id).where(
+            Message.conversation_id == conversation_id, Message.request_id == request.request_id,
+        ))
+        if completed is None:
+            validate_exchange(db, conversation_id, request, user.id)
+    owner_id = user.id
+    db.close()
+    return StreamingResponse(
+        research_events(http_request, conversation_id, request, owner_id),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )
+
+
+@router.delete("/{conversation_id}/research/stream/{request_id}")
+def stop_research(
+    conversation_id: int, request_id: UUID, user: CurrentUser, db: Session = Depends(get_db),
+):
+    """Request cooperative cancellation of an active research stream."""
+    owned_or_404(db, Conversation, conversation_id, user.id)
+    return {"cancellation_requested": cancel_research(user.id, conversation_id, request_id)}
 
 
 @router.delete("/{conversation_id}")

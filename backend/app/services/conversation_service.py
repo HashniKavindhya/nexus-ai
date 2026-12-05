@@ -1,7 +1,21 @@
 
+from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.models import Message
+from app.models import Conversation, Document, Message
+from app.services.ownership import owned_or_404
+
+
+def validate_exchange(db, conversation_id, request, owner_id):
+    owned_or_404(db, Conversation, conversation_id, owner_id)
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(422, "Question cannot be empty")
+    if request.document_id is not None:
+        document = owned_or_404(db, Document, request.document_id, owner_id)
+        if document.status != "indexed":
+            raise HTTPException(409, "Document is not indexed")
+    return question
 
 
 def get_recent_messages(
@@ -68,7 +82,8 @@ def save_conversation_exchange(
     question,
     response,
     mode,
-    cached=False
+    cached=False,
+    request_id=None
 ):
 
     user_message = Message(
@@ -85,6 +100,7 @@ def save_conversation_exchange(
         content=response["answer"],
         mode=mode,
         response_data=response,
+        request_id=request_id,
         cached=cached
     )
 

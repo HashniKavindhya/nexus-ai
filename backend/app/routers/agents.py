@@ -10,6 +10,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 from google.genai import errors
+from app.services.execution import GenerationUnavailable
 
 from pydantic import ValidationError
 
@@ -77,6 +78,9 @@ def research(
             document_id=request.document_id,
             top_k=request.top_k
         )
+
+    except GenerationUnavailable as error:
+        raise HTTPException(error.status_code, str(error)) from error
 
     except errors.APIError as error:
 

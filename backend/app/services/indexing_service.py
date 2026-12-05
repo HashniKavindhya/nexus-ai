@@ -1,5 +1,6 @@
 
 from sqlalchemy import select, delete
+from app.services.corpus import advance_corpus_revision
 
 from app.models import (
     Document,
@@ -91,6 +92,7 @@ def index_document(db, document_id, *, owner_id):
         db.add(record)
 
     document.status = "indexed"
+    advance_corpus_revision(db, owner_id)
 
     db.commit()
 

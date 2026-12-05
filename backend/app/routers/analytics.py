@@ -100,7 +100,25 @@ def get_overview(
         else 0
     )
 
+    metadata = Message.response_data
+    model = metadata["answer_model"].as_string()
+    generated_filter = (owned_messages, Message.role == "assistant", Message.cached.is_(False))
+    execution = db.execute(select(
+        func.coalesce(func.sum(metadata["provider_attempts_this_request"].as_integer()), 0),
+        func.coalesce(func.sum(metadata["fallback_count"].as_integer()), 0),
+        func.avg(metadata["duration_ms"].as_integer()),
+    ).where(*generated_filter)).one()
+    model_counts = db.execute(
+        select(model, func.count()).where(
+            *generated_filter, model.is_not(None), metadata["configured_model"].as_string().is_not(None),
+        ).group_by(model).order_by(func.count().desc(), model)
+    ).all()
+
     return {
+        "generation_attempts": execution[0],
+        "fallback_calls": execution[1],
+        "average_generation_ms": round(execution[2]) if execution[2] is not None else None,
+        "answer_models": [{"model": name, "answers": count} for name, count in model_counts],
 
         "total_documents": total_documents,
 

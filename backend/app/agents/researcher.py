@@ -13,7 +13,10 @@ from app.agents.state import add_activity
 def generate_draft(
     state,
     system_prompt,
-    agent_name
+    agent_name,
+    *,
+    execution,
+    stage
 ):
 
     question = state["question"]
@@ -53,7 +56,9 @@ Correct any issues identified in the feedback.
 
     answer = generate_structured_answer(
         prompt=prompt,
-        system_prompt=system_prompt
+        system_prompt=system_prompt,
+        execution=execution,
+        stage=stage
     )
 
     return {
@@ -72,10 +77,12 @@ Correct any issues identified in the feedback.
     }
 
 
-def researcher_node(state):
+def researcher_node(state, *, execution):
 
     return generate_draft(
         state=state,
         system_prompt=RESEARCH_PROMPT,
-        agent_name="Research Agent"
+        agent_name="Research Agent",
+        execution=execution,
+        stage="researcher"
     )
